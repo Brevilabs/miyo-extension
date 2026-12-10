@@ -363,6 +363,15 @@ chrome.runtime.onConnect.addListener((port) => {
       runningRun = entry;
       showBadge(adapter.label);
 
+      // MV3 kills an idle service worker after ~30s; paced capture
+      // requests can leave gaps longer than that, which surfaced as
+      // an interrupted run offering Resume on next popup open. A
+      // periodic extension-API call resets the idle timer (Chrome
+      // 116+) for the duration of the run.
+      const keepAlive = setInterval(() => {
+        void chrome.storage.local.get('pending_run');
+      }, 20_000);
+
       try {
         const callbacks = {
           onProgress: ({
@@ -420,6 +429,7 @@ chrome.runtime.onConnect.addListener((port) => {
           },
         });
       } finally {
+        clearInterval(keepAlive);
         if (runningRun === entry) runningRun = null;
         clearBadge();
       }

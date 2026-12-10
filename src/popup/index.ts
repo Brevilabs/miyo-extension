@@ -843,6 +843,21 @@ async function init(): Promise<void> {
 
   const [cached, ranges] = await Promise.all([loadCachedSnapshot(), loadRanges()]);
   ui.ranges = ranges;
+  if (!cached) {
+    // First open: paint the cards immediately with Checking… status
+    // instead of blocking on the session probes (Gemini's probe
+    // fetches the whole app page, which made first open feel hung).
+    ui.snapshot = {
+      sites: [
+        { id: 'chatgpt', label: 'ChatGPT', home_url: 'https://chatgpt.com', brand_color: '#10a37f', session: null },
+        { id: 'claude_ai', label: 'Claude', home_url: 'https://claude.ai', brand_color: '#c66439', session: null },
+        { id: 'gemini', label: 'Gemini', home_url: 'https://gemini.google.com/app', brand_color: '#4285f4', session: null },
+      ],
+      pending_run: null,
+    };
+    ui.initializing = false;
+    render();
+  }
   if (cached) {
     ui.snapshot = cached;
     ui.initializing = false;

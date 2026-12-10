@@ -472,7 +472,9 @@ export const geminiAdapter: ChatSiteAdapter = {
       // Always probe the live page (and refresh the token cache for
       // the capture that may follow) rather than trusting a cached
       // token from before a sign-out.
-      const tokens = await fetchPageTokens();
+      // A fresh cached token means signed in moments ago; trust it
+      // instead of refetching the whole app page on every popup open.
+      const tokens = (await getCachedTokens()) ?? (await fetchPageTokens());
       // The app page doesn't reliably expose the account email, and
       // the popup only needs signed-in state.
       return { signedIn: tokens !== null, email: null };
