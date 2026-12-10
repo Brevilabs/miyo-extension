@@ -4,7 +4,7 @@
   "name": "Miyo Capture",
   "short_name": "Miyo Capture",
   "version": "0.3.8",
-  "description": "Auto-sync your ChatGPT and Claude chats to local markdown with the free Miyo Desktop app. Yours, never the cloud.",
+  "description": "Save your ChatGPT, Claude, and Gemini chats to local markdown. Yours, never the cloud.",
   "icons": {
     "16": "icons/icon-16.png",
     "48": "icons/icon-48.png",
@@ -35,6 +35,7 @@
     "https://chatgpt.com/*",
     "https://*.chatgpt.com/*",
     "https://claude.ai/*",
-    "https://*.claude.ai/*"
+    "https://*.claude.ai/*",
+    "https://gemini.google.com/*"
   ]
 }

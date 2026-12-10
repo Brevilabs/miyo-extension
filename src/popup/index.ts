@@ -180,6 +180,7 @@ function escape(s: string): string {
 const SITE_BRAND: Record<string, { color: string; soft: string; initial: string }> = {
   chatgpt: { color: '#10a37f', soft: '#e0f5ee', initial: 'C' },
   claude_ai: { color: '#c66439', soft: '#f8e7dc', initial: 'A' },
+  gemini: { color: '#4285f4', soft: '#e3ecfd', initial: 'G' },
 };
 
 function brandFor(siteId: string, label: string): { color: string; soft: string; initial: string } {
@@ -422,12 +423,28 @@ function renderMiyoStatusRow(platform: MiyoPlatform): string {
     </div>`;
 }
 
-function renderMiyoStatusView(): string {
+function renderMiyoStatusView(sites: SiteRow[]): string {
+  // Sites the desktop doesn't sync yet (Gemini) keep their capture
+  // card in sync mode — hiding them would make the adapter
+  // unreachable for anyone with sync on.
+  const downloadOnly = sites.filter(
+    (s) => !(MIYO_PLATFORMS as string[]).includes(s.id)
+  );
+  const downloadOnlyHtml =
+    downloadOnly.length > 0
+      ? `
+    <div class="site-list">
+      ${downloadOnly.map(renderSiteRow).join('')}
+    </div>
+    <div class="miyo-sync-note">Desktop sync doesn't cover ${downloadOnly
+      .map((s) => escape(s.label))
+      .join(', ')} yet — download manually above.</div>`
+      : '';
   return `
     <div class="site-list">
       ${MIYO_PLATFORMS.map(renderMiyoStatusRow).join('')}
     </div>
-    <div class="miyo-sync-note">Everything syncs automatically in the background.</div>`;
+    <div class="miyo-sync-note">${downloadOnly.length > 0 ? 'ChatGPT and Claude sync automatically in the background.' : 'Everything syncs automatically in the background.'}</div>${downloadOnlyHtml}`;
 }
 
 async function refreshMiyoStatus(): Promise<void> {
@@ -510,7 +527,7 @@ function render(): void {
   // view; everything else (header, banner, footer) stays put.
   const syncView = ui.miyo.enabled && ui.miyo.running === true;
   const body = syncView
-    ? renderMiyoStatusView()
+    ? renderMiyoStatusView(sites)
     : `<div class="site-list">${sites.map(renderSiteRow).join('')}</div>`;
 
   root.innerHTML = `
