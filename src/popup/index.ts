@@ -229,7 +229,7 @@ function renderProgress(): string {
   return `<div class="site-progress">${bar}<span class="site-progress-text">${escape(text)}</span></div>`;
 }
 
-function renderSiteRow(s: SiteRow): string {
+function renderSiteRow(s: SiteRow, compact = false): string {
   const isCapturing = ui.capturing === s.id;
   const anyBusy = ui.capturing !== null;
   const brand = brandFor(s.id, s.label);
@@ -276,7 +276,7 @@ function renderSiteRow(s: SiteRow): string {
     : '';
 
   return `
-    <div class="site-card" style="${cardStyle}">
+    <div class="site-card${compact ? ' miyo-row' : ''}" style="${cardStyle}">
       <div class="site-card-head">
         <div class="site-logo">${escape(brand.initial)}</div>
         <div class="site-title">
@@ -426,25 +426,23 @@ function renderMiyoStatusRow(platform: MiyoPlatform): string {
 function renderMiyoStatusView(sites: SiteRow[]): string {
   // Sites the desktop doesn't sync yet (Gemini) keep their capture
   // card in sync mode — hiding them would make the adapter
-  // unreachable for anyone with sync on.
+  // unreachable for anyone with sync on. They render compact, in the
+  // same list as the status rows, so the popup reads as one list.
   const downloadOnly = sites.filter(
     (s) => !(MIYO_PLATFORMS as string[]).includes(s.id)
   );
-  const downloadOnlyHtml =
+  const note =
     downloadOnly.length > 0
-      ? `
-    <div class="site-list">
-      ${downloadOnly.map(renderSiteRow).join('')}
-    </div>
-    <div class="miyo-sync-note">Desktop sync doesn't cover ${downloadOnly
-      .map((s) => escape(s.label))
-      .join(', ')} yet — download manually above.</div>`
-      : '';
+      ? `ChatGPT and Claude sync automatically. Desktop sync doesn't cover ${downloadOnly
+          .map((s) => escape(s.label))
+          .join(', ')} yet — download manually above.`
+      : 'Everything syncs automatically in the background.';
   return `
     <div class="site-list">
       ${MIYO_PLATFORMS.map(renderMiyoStatusRow).join('')}
+      ${downloadOnly.map((s) => renderSiteRow(s, true)).join('')}
     </div>
-    <div class="miyo-sync-note">${downloadOnly.length > 0 ? 'ChatGPT and Claude sync automatically in the background.' : 'Everything syncs automatically in the background.'}</div>${downloadOnlyHtml}`;
+    <div class="miyo-sync-note">${note}</div>`;
 }
 
 async function refreshMiyoStatus(): Promise<void> {
@@ -528,7 +526,7 @@ function render(): void {
   const syncView = ui.miyo.enabled && ui.miyo.running === true;
   const body = syncView
     ? renderMiyoStatusView(sites)
-    : `<div class="site-list">${sites.map(renderSiteRow).join('')}</div>`;
+    : `<div class="site-list">${sites.map((s) => renderSiteRow(s)).join('')}</div>`;
 
   root.innerHTML = `
     ${renderHeader()}
