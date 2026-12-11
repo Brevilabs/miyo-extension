@@ -2,9 +2,9 @@
 //
 // Responsibilities:
 //
-//   1. Snapshot building. The popup asks for a snapshot; we probe
-//      each site's session in parallel. The popup only needs
-//      connectivity + session, not counts.
+//   1. Snapshot building. The popup asks for a snapshot; we answer
+//      from the cached session probes (no network on the open path)
+//      and re-probe in the background when a cache entry is stale.
 //
 //   2. Capture dispatch. The popup tells us to capture a site; we own
 //      the run so it survives popup-close. Progress streams back over
@@ -37,6 +37,11 @@ import type {
   TimeRange,
 } from '../framework/types.js';
 import { DEFAULT_TIME_RANGE } from '../framework/types.js';
+import {
+  isProbeFresh,
+  parseProbeCache,
+  type ProbeCacheEntry,
+} from '../framework/probe-cache.js';
 
 // Convert a TimeRange to an epoch-ms window [sinceMs, untilMs) for
 // capture filtering. Either bound may be null for open-ended.
@@ -95,33 +100,104 @@ async function probeSession(adapter: SiteAdapter): Promise<SiteSession> {
   }
 }
 
-async function buildRow(adapter: SiteAdapter): Promise<SiteRow> {
-  const session = await probeSession(adapter);
+// Probing a site is a network round trip — for Gemini, fetching the
+// whole app page — far too slow to sit on the popup-open path,
+// especially from a cold service worker. So snapshots answer from
+// this cache (storage.local, survives SW death and browser restarts)
+// and the popup requests a background re-probe only when a cached
+// answer is stale. See probe-cache.ts for the TTL policy.
+const PROBE_CACHE_KEY = 'session_probes';
+
+async function readProbeCache(): Promise<Record<string, ProbeCacheEntry>> {
+  try {
+    const obj = await chrome.storage.local.get(PROBE_CACHE_KEY);
+    return parseProbeCache(obj[PROBE_CACHE_KEY]);
+  } catch {
+    return {};
+  }
+}
+
+async function writeProbeCache(
+  entries: Record<string, boolean>
+): Promise<void> {
+  try {
+    const cache = await readProbeCache();
+    const now = Date.now();
+    for (const [siteId, signedIn] of Object.entries(entries)) {
+      cache[siteId] = { signedIn, checked_at: now };
+    }
+    await chrome.storage.local.set({ [PROBE_CACHE_KEY]: cache });
+  } catch {
+    // Non-fatal: next open just re-probes.
+  }
+}
+
+function buildRow(
+  adapter: SiteAdapter,
+  session: SiteSession | null,
+  sessionStale: boolean
+): SiteRow {
   return {
     id: adapter.id,
     label: adapter.label,
     home_url: adapter.home_url,
     brand_color: adapter.brand_color ?? null,
-    // Drop the account email before it enters the popup snapshot — it
-    // is sensitive and unused by the UI, and the snapshot is persisted
-    // to chrome.storage.local.
-    session: { signedIn: session.signedIn, email: null },
+    // The account email never enters the popup snapshot — it is
+    // sensitive, unused by the UI, and the snapshot is persisted to
+    // chrome.storage.local.
+    session: session ? { signedIn: session.signedIn, email: null } : null,
+    session_stale: sessionStale,
   };
 }
 
-async function buildSnapshot(): Promise<PopupSnapshot> {
-  const [sites, pendingRun] = await Promise.all([
-    Promise.all(ADAPTERS.map((a) => buildRow(a))),
-    readPendingRun(),
-  ]);
-
-  const snapshot: PopupSnapshot = {
-    sites,
-    pending_run: pendingRun,
-  };
-
+function persistSnapshot(
+  sites: SiteRow[],
+  pendingRun: PopupSnapshot['pending_run']
+): PopupSnapshot {
+  const snapshot: PopupSnapshot = { sites, pending_run: pendingRun };
   void chrome.storage.local.set({ last_snapshot: snapshot });
   return snapshot;
+}
+
+// Fast path: no network. Session state comes from the probe cache;
+// session_stale tells the popup to ask for a background re-probe.
+async function buildSnapshot(): Promise<PopupSnapshot> {
+  const [cache, pendingRun] = await Promise.all([
+    readProbeCache(),
+    readPendingRun(),
+  ]);
+  const now = Date.now();
+  const sites = ADAPTERS.map((adapter) => {
+    const entry = cache[adapter.id] ?? null;
+    const session: SiteSession | null = entry
+      ? { signedIn: entry.signedIn, email: null }
+      : null;
+    return buildRow(adapter, session, !isProbeFresh(entry, now));
+  });
+  return persistSnapshot(sites, pendingRun);
+}
+
+// Slow path: real probes, then a fresh snapshot. Concurrent requests
+// share one probe round so popup init + refresh can't double-fetch.
+let probeInFlight: Promise<PopupSnapshot> | null = null;
+
+function probeAndSnapshot(): Promise<PopupSnapshot> {
+  probeInFlight ??= (async () => {
+    const [sessions, pendingRun] = await Promise.all([
+      Promise.all(ADAPTERS.map((a) => probeSession(a))),
+      readPendingRun(),
+    ]);
+    await writeProbeCache(
+      Object.fromEntries(ADAPTERS.map((a, i) => [a.id, sessions[i]!.signedIn]))
+    );
+    return persistSnapshot(
+      ADAPTERS.map((a, i) => buildRow(a, sessions[i] ?? null, false)),
+      pendingRun
+    );
+  })().finally(() => {
+    probeInFlight = null;
+  });
+  return probeInFlight;
 }
 
 // ──────────────────────────────────────────────────────────────────
@@ -191,7 +267,13 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
   (async () => {
     try {
       if (msg?.type === 'snapshot') {
+        // Fast, cache-only — never blocks popup open on a probe.
         sendResponse(await buildSnapshot());
+        return;
+      }
+      if (msg?.type === 'probe-session') {
+        // Background re-probe requested after first paint.
+        sendResponse(await probeAndSnapshot());
         return;
       }
       if (msg?.type === 'miyo-sync-set') {
@@ -418,6 +500,11 @@ chrome.runtime.onConnect.addListener((port) => {
           await clearPendingRun();
         }
 
+        if (result.kind === 'completed') {
+          void writeProbeCache({ [adapter.id]: true });
+        } else if (result.reason === 'signed_out') {
+          void writeProbeCache({ [adapter.id]: false });
+        }
         broadcast(entry, { type: 'done', site: adapter.id, result });
       } catch (err) {
         broadcast(entry, {

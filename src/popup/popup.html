@@ -3,10 +3,89 @@
   <head>
     <meta charset="utf-8" />
     <title>Miyo Capture</title>
+    <!-- Critical paint styles inline so the shell below is on screen
+         before popup.css or popup.js load. Keep in sync with the
+         first render in index.ts; JS replaces this markup. -->
+    <style>
+      html, body { margin: 0; padding: 0; background: #f6efe6; }
+      body {
+        width: 400px;
+        min-height: 220px;
+        font-family: 'Avenir Next', 'Avenir', 'Trebuchet MS', 'Segoe UI', system-ui, sans-serif;
+        font-size: 13px;
+        color: #1f2937;
+      }
+      main { padding: 18px 18px 16px; }
+    </style>
     <link rel="stylesheet" href="popup.css" />
   </head>
   <body>
-    <main id="root"></main>
+    <main id="root">
+      <div class="pop-head">
+        <div>
+          <span class="pop-wordmark">miyo</span><span class="pop-wordmark-sub">capture</span>
+        </div>
+      </div>
+      <p class="pop-tagline">Save your AI conversations as local markdown.</p>
+      <div class="miyo-card">
+        <label class="miyo-toggle-row">
+          <span class="miyo-toggle-label">Sync to Miyo Desktop</span>
+          <span class="miyo-switch">
+            <input type="checkbox" disabled />
+            <span class="miyo-switch-track"></span>
+          </span>
+        </label>
+      </div>
+      <div class="site-list">
+        <div class="site-card" style="--svc-color:#10a37f;--svc-color-soft:#e0f5ee;">
+          <div class="site-card-head">
+            <div class="site-logo">C</div>
+            <div class="site-title"><div class="site-name">ChatGPT</div></div>
+            <span class="status-pill site-status status-off">Checking…</span>
+          </div>
+          <div class="site-range-row">
+            <label class="site-range-label">Range</label>
+            <select class="site-range-select" disabled>
+                <option selected>Last 30 days</option>
+            </select>
+            <button class="primary-button refresh-button site-range-action" disabled><span>Download</span></button>
+          </div>
+        </div>
+        <div class="site-card" style="--svc-color:#c66439;--svc-color-soft:#f8e7dc;">
+          <div class="site-card-head">
+            <div class="site-logo">A</div>
+            <div class="site-title"><div class="site-name">Claude</div></div>
+            <span class="status-pill site-status status-off">Checking…</span>
+          </div>
+          <div class="site-range-row">
+            <label class="site-range-label">Range</label>
+            <select class="site-range-select" disabled>
+              <option selected>Last 30 days</option>
+            </select>
+            <button class="primary-button refresh-button site-range-action" disabled><span>Download</span></button>
+          </div>
+        </div>
+        <div class="site-card" style="--svc-color:#4285f4;--svc-color-soft:#e3ecfd;">
+          <div class="site-card-head">
+            <div class="site-logo">G</div>
+            <div class="site-title"><div class="site-name">Gemini</div></div>
+            <span class="status-pill site-status status-off">Checking…</span>
+          </div>
+          <div class="site-range-row">
+            <label class="site-range-label">Range</label>
+            <select class="site-range-select" disabled>
+                <option selected>Last 30 days</option>
+            </select>
+            <button class="primary-button refresh-button site-range-action" disabled><span>Download</span></button>
+          </div>
+        </div>
+      </div>
+      <div class="pop-foot">
+        <div class="pop-foot-left">
+          <span class="pop-foot-tag">yours, on your machine</span>
+        </div>
+      </div>
+    </main>
     <script type="module" src="popup.js"></script>
   </body>
 </html>

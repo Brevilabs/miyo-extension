@@ -14,7 +14,8 @@
     "src/miyo-wire.ts",
     "src/miyo-wire.test.ts",
     "src/adapters/gemini.ts",
-    "src/adapters/gemini.test.ts"
+    "src/adapters/gemini.test.ts",
+    "src/framework/probe-cache.ts"
   ],
   "exclude": []
 }
