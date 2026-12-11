@@ -8,13 +8,13 @@ Privacy policy URL: <https://www.miyo.md/extension/privacy>
 ## Short summary (≤132 chars — manifest `description` / store "Summary")
 
 ```
-Auto-sync your ChatGPT and Claude chats to local markdown with the free Miyo Desktop app. Yours, never the cloud.
+Save your ChatGPT, Claude, and Gemini chats to local markdown. Yours, never the cloud.
 ```
 
 ## Detailed description (store listing body)
 
 ```
-Miyo Capture saves your ChatGPT and Claude conversations as clean markdown files on your own computer, so you can keep and search them with any tool you already use.
+Miyo Capture saves your ChatGPT, Claude, and Gemini conversations as clean markdown files on your own computer, so you can keep and search them with any tool you already use.
 
 Most export tools make you click Download every time. Miyo Capture can do that too. But it can also do something most of them can't: paired with the free Miyo Desktop app, it syncs your conversations to plain files on your computer automatically, while you keep chatting. You don't have to re-export or remember to back anything up.
 
@@ -23,7 +23,7 @@ Turn on "Sync to Miyo Desktop" and that's it. New ChatGPT and Claude conversatio
 
 ⬇️ OR JUST GRAB A ZIP (NO SETUP)
 Don't want to install anything? Pick a time range and click Download. The extension gathers the matching conversations and hands you a single ZIP of markdown files, one per conversation, straight to your Downloads folder. There's no account to create and nothing to set up.
-1. Open the popup. You'll see a card for each supported site (ChatGPT and Claude).
+1. Open the popup. You'll see a card for each supported site (ChatGPT, Claude, and Gemini).
 2. Make sure you're signed in to the site in a tab.
 3. Choose a time range: last 24 hours, 7 days, 30 days, 90 days, everything available, or a custom date window.
 4. Click Download to get a ZIP of the matching conversations as markdown.
@@ -31,6 +31,7 @@ Don't want to install anything? Pick a time range and click Download. The extens
 💬 WHAT'S CAPTURED
 • ChatGPT: your full conversation history, including titles, timestamps, and messages.
 • Claude (claude.ai): your full conversation history.
+• Gemini (gemini.google.com): your full conversation history (Download ZIP; automatic desktop sync currently covers ChatGPT and Claude).
 
 Each conversation becomes its own file with the full back and forth, organized turn by turn. The title, original link, and dates sit at the top.
 
@@ -38,7 +39,7 @@ Each conversation becomes its own file with the full back and forth, organized t
 • Local only. Your conversations are read and saved on your own device, either exported to your Downloads or synced to a folder by the local Miyo Desktop app. Nothing is ever sent to us or to any remote server.
 • No tracking. The extension has no analytics, no telemetry, and no ads.
 • Opt-in sync. Automatic sync stays off until you turn it on. When it's on, it hands your session only to the Miyo Desktop app on the same computer. The extra permission it needs is requested when you enable it, and turning the toggle off stops the handoff.
-• Minimal permissions. It only touches ChatGPT and Claude, and only to work with your own conversations.
+• Minimal permissions. It only touches ChatGPT, Claude, and Gemini, and only to work with your own conversations.
 
 📄 NO LOCK-IN
 The output is plain markdown. Open it in Obsidian, Logseq, your text editor, or search it with grep. Any tool that reads files can read your archive.
@@ -67,7 +68,7 @@ To test the optional auto-sync: install the free Miyo Desktop app (https://www.m
 **Single purpose:**
 
 ```
-Capture the user's own ChatGPT and Claude conversation history and save it locally as markdown. The extension can download it as a ZIP, or the optional Miyo Desktop app can sync it into a folder on the computer. Either way the goal is the same: get the user's chats out as local files. Nothing is sent to any remote server.
+Capture the user's own ChatGPT, Claude, and Gemini conversation history and save it locally as markdown. The extension can download it as a ZIP, or the optional Miyo Desktop app can sync it into a folder on the computer. Either way the goal is the same: get the user's chats out as local files. Nothing is sent to any remote server.
 ```
 
 **Permission justifications:**
@@ -95,6 +96,8 @@ Capture the user's own ChatGPT and Claude conversation history and save it local
   conversation history, on their explicit click, to export it as markdown.
 - Host `claude.ai` — Fetches the signed-in user's own Claude conversation
   history, on their explicit click, to export it as markdown.
+- Host `gemini.google.com` — Fetches the signed-in user's own Gemini
+  conversation history, on their explicit click, to export it as markdown.
 - Remote code — **No, I am not using remote code** (everything is bundled).
 
 **Data collected (disclose; the extension accesses but never transmits to

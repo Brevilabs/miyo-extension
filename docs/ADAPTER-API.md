@@ -9,8 +9,8 @@ shape:
 
 - **Chat adapter** (`kind: 'chat'`) — submit a normalized
   `ChatConversation`. The framework derives the filename and renders
-  the markdown using one shared chat layout. ChatGPT and Claude are
-  chat adapters; future Gemini, Grok, etc. should be too. **Why this
+  the markdown using one shared chat layout. ChatGPT, Claude, and
+  Gemini are chat adapters; future Grok, etc. should be too. **Why this
   exists:** every chat provider in a user's library should produce
   the same markdown layout so the library reads as one corpus rather
   than per-vendor formats.
@@ -21,7 +21,7 @@ shape:
   both the filename and the markdown body.
 
 A typical chat adapter is ~150 lines (mostly fetching and shape
-normalization). ChatGPT and Claude live in
+normalization). ChatGPT, Claude, and Gemini live in
 [`src/adapters/`](../src/adapters/) — copy-paste from one of them.
 
 ## Chat adapter
@@ -115,7 +115,7 @@ export const bookmarksAdapter: CustomSiteAdapter = {
 Both kinds register the same way. Add to `src/adapters/index.ts`:
 
 ```ts
-export const ADAPTERS: SiteAdapter[] = [chatgptAdapter, claudeAdapter, myAdapter];
+export const ADAPTERS: SiteAdapter[] = [chatgptAdapter, claudeAdapter, geminiAdapter, myAdapter];
 ```
 
 And add the host(s) to `public/manifest.json` under
@@ -127,7 +127,7 @@ These fields drive how the popup renders the site card and what lands
 in the markdown frontmatter.
 
 - **`home_url`** (required). The site's home page. Used as the
-  "open ChatGPT / Claude" link target when the user is signed out.
+  "open ChatGPT / Claude / Gemini" link target when the user is signed out.
 - **`brand_color`** (optional). Hex color (e.g. `'#10a37f'`). Used
   for the card's chip/glyph background and recorded in frontmatter.
   Pick the site's primary brand color or omit for a neutral default.

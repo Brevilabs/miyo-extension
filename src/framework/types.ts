@@ -151,8 +151,12 @@ export interface SiteRow {
   home_url: string;
   brand_color: string | null;
 
-  // Session probe, attempted on popup open. Null = not yet probed.
+  // Last known session state. Null = never probed. Snapshots answer
+  // from the probe cache without touching the network; when the
+  // cached answer is past its TTL, session_stale is set and the
+  // popup asks for a background re-probe after first paint.
   session: SiteSession | null;
+  session_stale?: boolean;
 
 }
 
