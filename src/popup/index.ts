@@ -205,6 +205,7 @@ const DOWNLOAD_ICON = `<svg width="12" height="12" viewBox="0 0 16 16" fill="non
 
 function siteStatus(s: SiteRow, isCapturing: boolean): { cls: string; text: string } {
   if (isCapturing) return { cls: 'status-syncing', text: 'Capturing' };
+  if (s.missing_origins?.length) return { cls: 'status-off', text: 'Not allowed yet' };
   if (!s.session) return { cls: 'status-off', text: 'Checking…' };
   if (!s.session.signedIn) return { cls: 'status-warn', text: 'Not signed in' };
   return { cls: 'status-ready', text: 'Ready' };
@@ -245,7 +246,12 @@ function renderSiteRow(s: SiteRow, compact = false): string {
   // sign-in CTA (signed-out), or the range picker + action button
   // pair (everyone else). Mode only changes the button label.
   let body: string;
-  if (!s.session?.signedIn) {
+  if (s.missing_origins?.length) {
+    body = `
+      <div class="site-actions">
+        <button class="primary-button" data-action="grant-site" data-site="${escape(s.id)}">Allow access to ${escape(s.label)}</button>
+      </div>`;
+  } else if (!s.session?.signedIn) {
     body = `
       <div class="site-actions">
         <button class="primary-button" data-action="open-site" data-site="${escape(s.id)}">Sign in to ${escape(s.label)} →</button>
@@ -552,6 +558,7 @@ function render(): void {
       else if (action === 'resume') void onResume();
       else if (action === 'discard') void onDiscard();
       else if (action === 'open-site' && site) onOpenSite(site);
+      else if (action === 'grant-site' && site) onGrantSite(site);
     });
   });
 
@@ -666,6 +673,18 @@ function onDiscard(): void {
   }
   // Small delay so the next snapshot reads the cleared state.
   setTimeout(() => void refresh(), 150);
+}
+
+// Must run inside the click handler: Chrome only shows the permission
+// prompt for a user gesture. If the popup closes while the prompt is
+// up, the next open builds its snapshot with the new grant anyway.
+function onGrantSite(siteId: SiteId): void {
+  const origins = findSite(siteId)?.missing_origins;
+  if (!origins?.length) return;
+  void chrome.permissions
+    .request({ origins })
+    .then((granted) => (granted ? refresh() : undefined))
+    .catch(() => render());
 }
 
 function onOpenSite(siteId: SiteId): void {

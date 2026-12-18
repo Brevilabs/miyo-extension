@@ -8,7 +8,7 @@ Privacy policy URL: <https://www.miyo.md/extension/privacy>
 ## Short summary (≤132 chars — manifest `description` / store "Summary")
 
 ```
-Save your ChatGPT, Claude, and Gemini chats to local markdown. Yours, never the cloud.
+Auto-sync your ChatGPT and Claude chats to local markdown with the free Miyo Desktop app. Yours, never the cloud.
 ```
 
 ## Detailed description (store listing body)
@@ -96,7 +96,8 @@ Capture the user's own ChatGPT, Claude, and Gemini conversation history and save
   conversation history, on their explicit click, to export it as markdown.
 - Host `claude.ai` — Fetches the signed-in user's own Claude conversation
   history, on their explicit click, to export it as markdown.
-- Host `gemini.google.com` — Fetches the signed-in user's own Gemini
+- Optional host `gemini.google.com` — Requested only when the user clicks
+  "Allow access to Gemini". Fetches the signed-in user's own Gemini
   conversation history, on their explicit click, to export it as markdown.
 - Remote code — **No, I am not using remote code** (everything is bundled).
 

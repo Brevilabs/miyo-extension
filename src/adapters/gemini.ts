@@ -465,6 +465,7 @@ export const geminiAdapter: ChatSiteAdapter = {
   label: 'Gemini',
   home_url: APP_URL,
   brand_color: '#4285f4',
+  optional_origins: ['https://gemini.google.com/*'],
   kind: 'chat',
 
   async probeSession(): Promise<SiteSession> {

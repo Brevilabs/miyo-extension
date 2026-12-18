@@ -119,7 +119,10 @@ export const ADAPTERS: SiteAdapter[] = [chatgptAdapter, claudeAdapter, geminiAda
 ```
 
 And add the host(s) to `public/manifest.json` under
-`host_permissions`.
+`optional_host_permissions`, listed again in the adapter's
+`optional_origins`. The card asks for access on first use. Don't add a
+new site to `host_permissions`: Chrome disables the extension for every
+existing user on update until they approve the new host.
 
 ## Display metadata
 

@@ -96,6 +96,17 @@ async function probeSession(adapter: SiteAdapter): Promise<SiteSession> {
 }
 
 async function buildRow(adapter: SiteAdapter): Promise<SiteRow> {
+  const origins = adapter.optional_origins ?? [];
+  if (origins.length > 0 && !(await chrome.permissions.contains({ origins }))) {
+    return {
+      id: adapter.id,
+      label: adapter.label,
+      home_url: adapter.home_url,
+      brand_color: adapter.brand_color ?? null,
+      session: { signedIn: false, email: null },
+      missing_origins: origins,
+    };
+  }
   const session = await probeSession(adapter);
   return {
     id: adapter.id,
