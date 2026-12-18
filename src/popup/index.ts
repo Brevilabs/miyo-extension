@@ -49,7 +49,8 @@ type CaptureDone = {
 };
 
 interface UIState {
-  snapshot: PopupSnapshot;
+  snapshot: PopupSnapshot | null;
+  initializing: boolean;
   capturing: SiteId | null;
   captureProgress: {
     phase: 'listing' | 'fetching';
@@ -71,20 +72,9 @@ interface UIState {
   };
 }
 
-// Painted on the very first render, before any storage read or
-// snapshot reply: cards with Checking… status and Download already
-// usable. Replaced by the cached, then the fresh, snapshot.
-const PLACEHOLDER_SNAPSHOT: PopupSnapshot = {
-  sites: [
-    { id: 'chatgpt', label: 'ChatGPT', home_url: 'https://chatgpt.com', brand_color: '#10a37f', session: null, session_stale: true },
-    { id: 'claude_ai', label: 'Claude', home_url: 'https://claude.ai', brand_color: '#c66439', session: null, session_stale: true },
-    { id: 'gemini', label: 'Gemini', home_url: 'https://gemini.google.com/app', brand_color: '#4285f4', session: null, session_stale: true },
-  ],
-  pending_run: null,
-};
-
 const ui: UIState = {
-  snapshot: PLACEHOLDER_SNAPSHOT,
+  snapshot: null,
+  initializing: true,
   capturing: null,
   captureProgress: null,
   capturePort: null,
@@ -115,9 +105,10 @@ function defaultSinceDate(): string {
 // Sanitize: tolerate older shapes (custom without untilISODate) and
 // reject malformed entries silently. Old entries get untilISODate
 // filled with today so the window includes everything up to now.
-function parseRanges(rawValue: unknown): Record<SiteId, TimeRange> {
+async function loadRanges(): Promise<Record<SiteId, TimeRange>> {
   try {
-    const raw = (rawValue as Record<SiteId, unknown> | undefined) ?? {};
+    const obj = await chrome.storage.local.get(RANGES_STORAGE_KEY);
+    const raw = (obj[RANGES_STORAGE_KEY] as Record<SiteId, unknown> | undefined) ?? {};
     const out: Record<SiteId, TimeRange> = {};
     for (const [k, v] of Object.entries(raw)) {
       if (typeof v !== 'object' || v === null) continue;
@@ -254,7 +245,7 @@ function renderSiteRow(s: SiteRow, compact = false): string {
   // sign-in CTA (signed-out), or the range picker + action button
   // pair (everyone else). Mode only changes the button label.
   let body: string;
-  if (s.session && !s.session.signedIn) {
+  if (!s.session?.signedIn) {
     body = `
       <div class="site-actions">
         <button class="primary-button" data-action="open-site" data-site="${escape(s.id)}">Sign in to ${escape(s.label)} →</button>
@@ -524,7 +515,11 @@ function renderFooter(): string {
 }
 
 function render(): void {
-  const sites = ui.snapshot.sites;
+  if (ui.initializing) {
+    root.innerHTML = `${renderHeader()}<div class="pop-loading">loading…</div>`;
+    return;
+  }
+  const sites = ui.snapshot?.sites ?? [];
 
   // Sync mode replaces the capture UI with the informational status
   // view; everything else (header, banner, footer) stays put.
@@ -804,37 +799,19 @@ async function refresh(): Promise<void> {
   render();
   try {
     ui.snapshot = (await chrome.runtime.sendMessage({ type: 'snapshot' })) as PopupSnapshot;
-    render();
-    void reprobeIfStale();
   } catch (err) {
     ui.banner = { kind: 'error', text: err instanceof Error ? err.message : String(err) };
+  } finally {
     render();
   }
 }
 
-// The snapshot answers from the background's probe cache; when that
-// cache is stale, ask for a real probe off the paint path and fold
-// the result in when it lands. Never blocks Download.
-let reprobing = false;
-async function reprobeIfStale(): Promise<void> {
-  if (reprobing) return;
-  const stale = ui.snapshot.sites.some((site) => site.session_stale);
-  if (!stale) return;
-  reprobing = true;
+async function loadCachedSnapshot(): Promise<PopupSnapshot | null> {
   try {
-    const snapshot = (await chrome.runtime.sendMessage({
-      type: 'probe-session',
-    })) as PopupSnapshot;
-    // A capture may have started while probing; its pending record
-    // is newer than the probe snapshot's.
-    ui.snapshot = ui.capturing
-      ? { ...snapshot, pending_run: ui.snapshot.pending_run ?? snapshot.pending_run }
-      : snapshot;
-    render();
+    const obj = await chrome.storage.local.get('last_snapshot');
+    return (obj.last_snapshot as PopupSnapshot | undefined) ?? null;
   } catch {
-    // Keep showing the cached state; capture probes for real anyway.
-  } finally {
-    reprobing = false;
+    return null;
   }
 }
 
@@ -854,31 +831,36 @@ async function initMiyo(): Promise<void> {
   }
 }
 
-// Paint first, ask questions later. The initial render is the
-// placeholder cards (Download already usable); one storage.local
-// read seeds ranges + the cached snapshot, the fast snapshot
-// message answers from the background's probe cache with no
-// network, and a real session probe happens in the background only
-// when that cache is stale.
+// Stale-while-revalidate: paint the cached snapshot immediately so
+// the popup feels instant, then kick off a fresh snapshot request in
+// the background and re-render when it lands. The fresh fetch can
+// take 200–1500 ms (remote session probes); doing it off the paint
+// path means the user sees content right away.
 async function init(): Promise<void> {
   render();
 
   void initMiyo();
 
-  let cached: PopupSnapshot | null = null;
-  try {
-    const obj = await chrome.storage.local.get([
-      'last_snapshot',
-      RANGES_STORAGE_KEY,
-    ]);
-    cached = (obj['last_snapshot'] as PopupSnapshot | undefined) ?? null;
-    ui.ranges = parseRanges(obj[RANGES_STORAGE_KEY]);
-  } catch {
-    // Defaults stand; the snapshot below still fills the cards in.
+  const [cached, ranges] = await Promise.all([loadCachedSnapshot(), loadRanges()]);
+  ui.ranges = ranges;
+  if (!cached) {
+    // First open: paint the cards immediately with Checking… status
+    // instead of blocking on the session probes (Gemini's probe
+    // fetches the whole app page, which made first open feel hung).
+    ui.snapshot = {
+      sites: [
+        { id: 'chatgpt', label: 'ChatGPT', home_url: 'https://chatgpt.com', brand_color: '#10a37f', session: null },
+        { id: 'claude_ai', label: 'Claude', home_url: 'https://claude.ai', brand_color: '#c66439', session: null },
+        { id: 'gemini', label: 'Gemini', home_url: 'https://gemini.google.com/app', brand_color: '#4285f4', session: null },
+      ],
+      pending_run: null,
+    };
+    ui.initializing = false;
+    render();
   }
-
   if (cached) {
     ui.snapshot = cached;
+    ui.initializing = false;
     render();
     // Attach to any in-flight capture. If the SW isn't actually
     // running it (it was killed mid-run), it replies 'not_running'
@@ -886,26 +868,25 @@ async function init(): Promise<void> {
     if (cached.pending_run?.status === 'capturing' && ui.capturing === null) {
       attachToRunningRun(cached.pending_run.siteId);
     }
-  } else {
-    render();
   }
 
   try {
-    ui.snapshot = (await chrome.runtime.sendMessage({
+    const snapshot = (await chrome.runtime.sendMessage({
       type: 'snapshot',
     })) as PopupSnapshot;
-    render();
-    void reprobeIfStale();
+    ui.snapshot = snapshot;
   } catch (err) {
     if (!cached) {
       ui.banner = { kind: 'error', text: err instanceof Error ? err.message : String(err) };
-      render();
     }
+  } finally {
+    ui.initializing = false;
+    render();
   }
 
   // Capture completed while the popup was closed: zip the buffer and
   // download, then clear.
-  const pending = ui.snapshot.pending_run;
+  const pending = ui.snapshot?.pending_run;
   if (pending && pending.status === 'ready' && !ui.zipping) {
     void exportPendingAsZip(pending.siteId);
   }
