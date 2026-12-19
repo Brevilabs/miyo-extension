@@ -98,6 +98,11 @@ test('parseListPayload ends pagination on a null cursor', () => {
   assert.equal(page.items.length, 1);
 });
 
+test('parseListPayload reads a bare [] as an empty last page', () => {
+  // Observed for the pinned collection of an account with no pinned chats.
+  assert.deepEqual(parseListPayload([]), { items: [], next_cursor: null });
+});
+
 test('parseListPayload throws on an unrecognized shape', () => {
   assert.throws(() => parseListPayload(null), /unrecognized shape/);
   assert.throws(() => parseListPayload([null, null, 'nope']), /unrecognized shape/);

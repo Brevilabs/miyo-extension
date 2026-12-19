@@ -154,11 +154,15 @@ function throwRpcError(error: unknown): void {
 
 // Parse one MaZiqc list page: payload[1] is the next-page cursor,
 // payload[2] the entries ([0] = "c_<id>", [1] = title,
-// [5] = [seconds, nanos] timestamp).
+// [5] = [seconds, nanos] timestamp). An empty collection (no pinned
+// chats, say) comes back as a bare [], which is the last page.
 export function parseListPayload(payload: unknown): {
   items: GeminiConversationMeta[];
   next_cursor: string | null;
 } {
+  if (isRecordArray(payload) && payload.length === 0) {
+    return { items: [], next_cursor: null };
+  }
   if (!isRecordArray(payload) || !isRecordArray(payload[2])) {
     throw new Error('Gemini conversation list returned an unrecognized shape');
   }
