@@ -131,10 +131,25 @@ export function parseBatchExecuteResponse(raw: string, rpcId: string): unknown |
           return null;
         }
       }
+      if (payload == null) throwRpcError(row[5]);
       return payload ?? null;
     }
   }
   return null;
+}
+
+// A refused RPC answers with a null payload and an error at row[5]:
+// [status, null, [[typeUrl, [code, null, message]], ...]]. Google's own
+// message tells the user what to fix (for example "Review the updated
+// Terms of Service to keep using Gemini. (1040)"), so pass it through.
+// Without a message, returns and leaves the caller's missing-payload
+// error in charge.
+function throwRpcError(error: unknown): void {
+  const details = isRecordArray(error) && isRecordArray(error[2]) ? error[2] : [];
+  for (const detail of details) {
+    const message = leafString(detail, [1, 2]);
+    if (message) throw new Error(`Gemini: ${message}`);
+  }
 }
 
 // Parse one MaZiqc list page: payload[1] is the next-page cursor,
