@@ -52,6 +52,21 @@ test('parseBatchExecuteResponse returns null for a missing rpc id', () => {
   assert.equal(parseBatchExecuteResponse('not an envelope', 'MaZiqc'), null);
 });
 
+test('parseBatchExecuteResponse passes through the message of a refused rpc', () => {
+  const refused = (error: unknown): string =>
+    `)]}'\n\n${JSON.stringify([['wrb.fr', 'MaZiqc', null, null, null, error, 'generic']])}\n`;
+  const terms = 'Review the updated Terms of Service to keep using Gemini. (1040)';
+  assert.throws(
+    () =>
+      parseBatchExecuteResponse(
+        refused([9, null, [['type.googleapis.com/assistant.boq.bard.application.BardErrorInfo', [1040, null, terms]]]]),
+        'MaZiqc'
+      ),
+    { message: `Gemini: ${terms}` }
+  );
+  assert.equal(parseBatchExecuteResponse(refused([7]), 'MaZiqc'), null);
+});
+
 test('parseListPayload maps entries and cursor', () => {
   const page = parseListPayload([
     null,
