@@ -180,6 +180,7 @@ function escape(s: string): string {
 const SITE_BRAND: Record<string, { color: string; soft: string; initial: string }> = {
   chatgpt: { color: '#10a37f', soft: '#e0f5ee', initial: 'C' },
   claude_ai: { color: '#c66439', soft: '#f8e7dc', initial: 'A' },
+  gemini: { color: '#4285f4', soft: '#e3ecfd', initial: 'G' },
 };
 
 function brandFor(siteId: string, label: string): { color: string; soft: string; initial: string } {
@@ -204,6 +205,7 @@ const DOWNLOAD_ICON = `<svg width="12" height="12" viewBox="0 0 16 16" fill="non
 
 function siteStatus(s: SiteRow, isCapturing: boolean): { cls: string; text: string } {
   if (isCapturing) return { cls: 'status-syncing', text: 'Capturing' };
+  if (s.missing_origins?.length) return { cls: 'status-off', text: 'Not allowed yet' };
   if (!s.session) return { cls: 'status-off', text: 'Checking…' };
   if (!s.session.signedIn) return { cls: 'status-warn', text: 'Not signed in' };
   return { cls: 'status-ready', text: 'Ready' };
@@ -228,7 +230,7 @@ function renderProgress(): string {
   return `<div class="site-progress">${bar}<span class="site-progress-text">${escape(text)}</span></div>`;
 }
 
-function renderSiteRow(s: SiteRow): string {
+function renderSiteRow(s: SiteRow, compact = false): string {
   const isCapturing = ui.capturing === s.id;
   const anyBusy = ui.capturing !== null;
   const brand = brandFor(s.id, s.label);
@@ -244,7 +246,12 @@ function renderSiteRow(s: SiteRow): string {
   // sign-in CTA (signed-out), or the range picker + action button
   // pair (everyone else). Mode only changes the button label.
   let body: string;
-  if (!s.session?.signedIn) {
+  if (s.missing_origins?.length) {
+    body = `
+      <div class="site-actions">
+        <button class="primary-button" data-action="grant-site" data-site="${escape(s.id)}">Allow access to ${escape(s.label)}</button>
+      </div>`;
+  } else if (!s.session?.signedIn) {
     body = `
       <div class="site-actions">
         <button class="primary-button" data-action="open-site" data-site="${escape(s.id)}">Sign in to ${escape(s.label)} →</button>
@@ -275,7 +282,7 @@ function renderSiteRow(s: SiteRow): string {
     : '';
 
   return `
-    <div class="site-card" style="${cardStyle}">
+    <div class="site-card${compact ? ' miyo-row' : ''}" style="${cardStyle}">
       <div class="site-card-head">
         <div class="site-logo">${escape(brand.initial)}</div>
         <div class="site-title">
@@ -422,12 +429,26 @@ function renderMiyoStatusRow(platform: MiyoPlatform): string {
     </div>`;
 }
 
-function renderMiyoStatusView(): string {
+function renderMiyoStatusView(sites: SiteRow[]): string {
+  // Sites the desktop doesn't sync yet (Gemini) keep their capture
+  // card in sync mode — hiding them would make the adapter
+  // unreachable for anyone with sync on. They render compact, in the
+  // same list as the status rows, so the popup reads as one list.
+  const downloadOnly = sites.filter(
+    (s) => !(MIYO_PLATFORMS as string[]).includes(s.id)
+  );
+  const note =
+    downloadOnly.length > 0
+      ? `ChatGPT and Claude sync automatically. Desktop sync doesn't cover ${downloadOnly
+          .map((s) => escape(s.label))
+          .join(', ')} yet — download manually above.`
+      : 'Everything syncs automatically in the background.';
   return `
     <div class="site-list">
       ${MIYO_PLATFORMS.map(renderMiyoStatusRow).join('')}
+      ${downloadOnly.map((s) => renderSiteRow(s, true)).join('')}
     </div>
-    <div class="miyo-sync-note">Everything syncs automatically in the background.</div>`;
+    <div class="miyo-sync-note">${note}</div>`;
 }
 
 async function refreshMiyoStatus(): Promise<void> {
@@ -510,8 +531,8 @@ function render(): void {
   // view; everything else (header, banner, footer) stays put.
   const syncView = ui.miyo.enabled && ui.miyo.running === true;
   const body = syncView
-    ? renderMiyoStatusView()
-    : `<div class="site-list">${sites.map(renderSiteRow).join('')}</div>`;
+    ? renderMiyoStatusView(sites)
+    : `<div class="site-list">${sites.map((s) => renderSiteRow(s)).join('')}</div>`;
 
   root.innerHTML = `
     ${renderHeader()}
@@ -537,6 +558,7 @@ function render(): void {
       else if (action === 'resume') void onResume();
       else if (action === 'discard') void onDiscard();
       else if (action === 'open-site' && site) onOpenSite(site);
+      else if (action === 'grant-site' && site) onGrantSite(site);
     });
   });
 
@@ -651,6 +673,18 @@ function onDiscard(): void {
   }
   // Small delay so the next snapshot reads the cleared state.
   setTimeout(() => void refresh(), 150);
+}
+
+// Must run inside the click handler: Chrome only shows the permission
+// prompt for a user gesture. If the popup closes while the prompt is
+// up, the next open builds its snapshot with the new grant anyway.
+function onGrantSite(siteId: SiteId): void {
+  const origins = findSite(siteId)?.missing_origins;
+  if (!origins?.length) return;
+  void chrome.permissions
+    .request({ origins })
+    .then((granted) => (granted ? refresh() : undefined))
+    .catch(() => render());
 }
 
 function onOpenSite(siteId: SiteId): void {
@@ -828,6 +862,21 @@ async function init(): Promise<void> {
 
   const [cached, ranges] = await Promise.all([loadCachedSnapshot(), loadRanges()]);
   ui.ranges = ranges;
+  if (!cached) {
+    // First open: paint the cards immediately with Checking… status
+    // instead of blocking on the session probes (Gemini's probe
+    // fetches the whole app page, which made first open feel hung).
+    ui.snapshot = {
+      sites: [
+        { id: 'chatgpt', label: 'ChatGPT', home_url: 'https://chatgpt.com', brand_color: '#10a37f', session: null },
+        { id: 'claude_ai', label: 'Claude', home_url: 'https://claude.ai', brand_color: '#c66439', session: null },
+        { id: 'gemini', label: 'Gemini', home_url: 'https://gemini.google.com/app', brand_color: '#4285f4', session: null },
+      ],
+      pending_run: null,
+    };
+    ui.initializing = false;
+    render();
+  }
   if (cached) {
     ui.snapshot = cached;
     ui.initializing = false;

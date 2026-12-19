@@ -24,7 +24,9 @@ gotchas. The short version:
 1. Add `src/adapters/<site>.ts` exporting a `SiteAdapter`.
 2. Add the import + entry to `src/adapters/index.ts`.
 3. Add the host(s) to `public/manifest.json` under
-   `host_permissions`.
+   `optional_host_permissions` and list them in the adapter's
+   `optional_origins`. A new required host makes Chrome disable the
+   extension for every existing user until they approve it.
 4. Run `npm run typecheck` and `npm run build`.
 5. Test with your own account: load the unpacked extension, sign in
    to the site, click Sync now, verify the markdown files look right.

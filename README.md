@@ -4,8 +4,8 @@
 
 > Auto-sync your AI chats to local markdown files. Yours, on your machine.
 
-A browser extension that turns your **ChatGPT** and **Claude**
-conversations into markdown files you own. No accounts, no cloud, no
+A browser extension that turns your **ChatGPT**, **Claude**, and
+**Gemini** conversations into markdown files you own. No accounts, no cloud, no
 telemetry.
 
 Most exporters make you click Download every time. Miyo Capture does
@@ -37,7 +37,7 @@ your editor, or `grep`. Nothing locks you in.
 ## How it works
 
 1. Open the popup. You'll see one card per supported site
-   (ChatGPT, Claude).
+   (ChatGPT, Claude, Gemini).
 2. Sign in to the site in a tab (if you aren't already).
 3. Pick a time range (last 7 days, 30 days, all available, or a
    custom window).
@@ -48,6 +48,8 @@ your editor, or `grep`. Nothing locks you in.
 - **ChatGPT** — full conversation history (titles, timestamps,
   messages).
 - **Claude (claude.ai)** — full conversation history.
+- **Gemini (gemini.google.com)** — full conversation history
+  (download only; desktop sync below covers ChatGPT and Claude).
 
 More sources are planned. Each is a single adapter file — see
 [docs/ADAPTER-API.md](docs/ADAPTER-API.md).

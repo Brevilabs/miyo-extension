@@ -98,6 +98,12 @@ interface BaseSiteAdapter {
   // consistently.
   brand_color?: string; // hex, e.g. "#10a37f"
 
+  // Host access the user grants on first use, listed under
+  // optional_host_permissions in the manifest. A site added after
+  // release must use this: a new required host makes Chrome disable
+  // the extension for every existing user until they re-approve it.
+  optional_origins?: string[];
+
   // Returns user identity if signed in. Never throws on a logged-out
   // browser — return { signedIn: false } instead.
   probeSession(): Promise<SiteSession>;
@@ -153,6 +159,10 @@ export interface SiteRow {
 
   // Session probe, attempted on popup open. Null = not yet probed.
   session: SiteSession | null;
+
+  // Optional origins the user has not granted yet. While non-empty
+  // the site is not probed and the card asks for access instead.
+  missing_origins?: string[];
 
 }
 

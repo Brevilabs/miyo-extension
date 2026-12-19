@@ -96,6 +96,17 @@ async function probeSession(adapter: SiteAdapter): Promise<SiteSession> {
 }
 
 async function buildRow(adapter: SiteAdapter): Promise<SiteRow> {
+  const origins = adapter.optional_origins ?? [];
+  if (origins.length > 0 && !(await chrome.permissions.contains({ origins }))) {
+    return {
+      id: adapter.id,
+      label: adapter.label,
+      home_url: adapter.home_url,
+      brand_color: adapter.brand_color ?? null,
+      session: { signedIn: false, email: null },
+      missing_origins: origins,
+    };
+  }
   const session = await probeSession(adapter);
   return {
     id: adapter.id,
@@ -363,6 +374,15 @@ chrome.runtime.onConnect.addListener((port) => {
       runningRun = entry;
       showBadge(adapter.label);
 
+      // MV3 kills an idle service worker after ~30s; paced capture
+      // requests can leave gaps longer than that, which surfaced as
+      // an interrupted run offering Resume on next popup open. A
+      // periodic extension-API call resets the idle timer (Chrome
+      // 116+) for the duration of the run.
+      const keepAlive = setInterval(() => {
+        void chrome.storage.local.get('pending_run');
+      }, 20_000);
+
       try {
         const callbacks = {
           onProgress: ({
@@ -420,6 +440,7 @@ chrome.runtime.onConnect.addListener((port) => {
           },
         });
       } finally {
+        clearInterval(keepAlive);
         if (runningRun === entry) runningRun = null;
         clearBadge();
       }
